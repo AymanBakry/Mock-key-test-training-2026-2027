@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -33,10 +32,29 @@ textarea{width:100%;min-height:120px}
 .qr svg{width:110px;height:110px;background:#fff}
 a{color:#2533b0;font-weight:700;overflow-wrap:anywhere}
 #score{font-weight:800;text-align:center}
+.school{font-size:1.25rem;font-weight:800;color:#ffd166}
+.staff{list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.staff li{background:#ffffff1a;border-radius:12px;padding:4px 14px;font-weight:700}
+.staff small{display:block;color:#ffd166}
+.opts button.sel{background:#dbe0ff;box-shadow:inset 0 0 0 2px var(--c)}
+button:disabled{color:var(--ink);cursor:default}
+.fb{margin:0 0 14px;font-weight:700}
+.result{white-space:pre-line;font-size:1.2rem;font-weight:800;margin:10px 0}
 </style>
 </head>
 <body>
-<header><h1 dir="ltr">A2 Key for Schools 🎓</h1><div>أهم نماذج الأسئلة: قراءة، كتابة، استماع، ومحادثة</div><div id="score"></div></header>
+<header>
+<div class="school" dir="ltr">Bilad Al Qadim Primary &amp; intermediate School</div>
+<h1 dir="ltr">A2 Key for Schools 🎓</h1>
+<div>اختبارات منفصلة: قراءة، كتابة، استماع، ومحادثة</div>
+<ul class="staff" dir="ltr">
+<li><small>Teacher</small>Ayman Bakry</li>
+<li><small>Senior Teacher</small>Abbas Kadhem</li>
+<li><small>School Vice Principal</small>Abdulah Delaim</li>
+<li><small>School Principal</small>Mohammed Ibrahim</li>
+</ul>
+<div id="score"></div>
+</header>
 <nav id="nav"></nav>
 <main id="app"></main>
 <script src="qr.js"></script>
