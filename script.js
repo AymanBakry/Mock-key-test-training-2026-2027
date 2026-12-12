@@ -42,8 +42,8 @@ const PARTS = [
 ];
 
 const app = document.getElementById('app'), nav = document.getElementById('nav');
-const solved = new Set();
-let total = 0;
+const results = {};
+const gradedCount = PARTS.filter(p => p.items.some(q => q.mcq || q.gap)).length;
 
 function el(tag, parent, cls, text) {
   const e = document.createElement(tag);
@@ -52,33 +52,147 @@ function el(tag, parent, cls, text) {
   parent.appendChild(e);
   return e;
 }
-function score(id) {
-  if (id) solved.add(id);
-  document.getElementById('score').textContent = `⭐ ${solved.size} / ${total}`;
+function say(text) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-GB'; u.rate = 0.85;
+  speechSynthesis.speak(u);
 }
 function speak(box, text) {
-  const b = el('button', box, 'go', '▶️ استمع للمثال');
-  b.onclick = () => {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-GB'; u.rate = 0.85;
-    speechSynthesis.speak(u);
-  };
+  el('button', box, 'go', '▶️ استمع').onclick = () => say(text);
 }
 function qrBlock(box, key, label) {
-  const url = 'https://www.cambridge.org/' + key;
+  const url = 'https://www.cambridge.org/' + key, q = QR[key];
   const d = el('div', box, 'qr');
-  const q = QR[key];
   d.insertAdjacentHTML('beforeend', `<svg viewBox="-4 -4 ${q.n + 8} ${q.n + 8}" role="img" aria-label="QR"><path d="${q.d}"/></svg>`);
   const info = el('div', d);
   el('div', info, '', label);
   const a = el('a', info, '', url.replace('https://', ''));
   a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.dir = 'ltr';
 }
-function model(box, text) {
-  const d = el('details', box);
-  el('summary', d, '', '💡 إجابة نموذجية');
-  el('div', d, 'text en', text);
+// Approximate conversion from a percentage to the Cambridge English Scale
+function estimate(pct) {
+  const points = [[43, 100], [67, 120], [87, 133], [93, 140], [100, 150]];
+  if (pct < 43) return 'أقل من 100 على مقياس كامبريدج';
+  const i = Math.max(1, points.findIndex(p => pct <= p[0]));
+  const [x1, y1] = points[i - 1], [x2, y2] = points[i];
+  const s = Math.round(y1 + (pct - x1) * (y2 - y1) / (x2 - x1));
+  const grade = s >= 140 ? 'Grade A (B1)' : s >= 133 ? 'Grade B (A2)' : s >= 120 ? 'Grade C (A2)' : 'A1';
+  return `تقدير تقريبي: ${s} / 150 – ${grade}`;
+}
+function total() {
+  const all = Object.values(results);
+  const got = all.reduce((n, r) => n + r[0], 0), max = all.reduce((n, r) => n + r[1], 0);
+  document.getElementById('score').textContent = max
+    ? `⭐ المجموع: ${got} / ${max} — الاختبارات المسلّمة: ${all.length} / ${gradedCount}` : '';
+}
+
+function build(p, pi, page) {
+  page.textContent = '';
+  el('h2', page, '', p.h);
+  if (p.audio) for (let t = 1; t <= 4; t++)
+    qrBlock(page, `Kfs1_t${t}_audio${p.audio}`, `🔊 الصوت الأصلي لاختبار ${t} (مع أسئلة الكتاب)`);
+  if (p.video) qrBlock(page, 'Kfs1_speaking_video1', '🎬 فيديو المحادثة');
+  if (p.text) el('div', page, 'text en', p.text);
+  if (p.say) speak(page, p.say);
+
+  const checks = [], reveals = [];
+  p.items.forEach(q => {
+    const box = el('div', page);
+    if (q.text) el('div', box, q.model && !q.write ? 'text' : 'text en', q.text).dir = 'auto';
+    if (q.say) {
+      speak(box, q.say);
+      reveals.push(() => el('div', box, 'text en', q.say));
+    }
+    if (q.mcq) {
+      const [question, options, answer] = q.mcq;
+      el('p', box, 'en', question);
+      const list = el('div', box, 'opts en' + (p.audio === 1 ? ' pics' : ''));
+      let chosen = -1;
+      const buttons = options.map((o, i) => {
+        const b = el('button', list, '', o);
+        b.onclick = () => {
+          chosen = i;
+          buttons.forEach(x => x.classList.toggle('sel', x === b));
+        };
+        return b;
+      });
+      checks.push({
+        answered: () => chosen >= 0,
+        mark: () => {
+          const ok = chosen === answer;
+          buttons.forEach(b => b.disabled = true);
+          buttons[answer].classList.add('ok');
+          if (!ok && chosen >= 0) buttons[chosen].classList.add('no');
+          el('div', box, 'fb', ok ? '✅ إجابة صحيحة' : `❌ الإجابة الصحيحة: ${options[answer]}`);
+          return ok;
+        }
+      });
+    }
+    if (q.gap) {
+      const [sentence, answer] = q.gap;
+      const line = el('p', box, 'en');
+      const [before, after] = sentence.split('___');
+      line.append(before);
+      const input = el('input', line);
+      input.size = 8; input.setAttribute('aria-label', 'answer');
+      line.append(after);
+      checks.push({
+        answered: () => input.value.trim() !== '',
+        mark: () => {
+          const ok = answer.split('|').includes(input.value.trim().toLowerCase());
+          input.disabled = true;
+          input.className = ok ? 'ok' : 'no';
+          el('div', box, 'fb', ok ? '✅ إجابة صحيحة' : `❌ الإجابة الصحيحة: ${answer.replace('|', ' / ')}`);
+          return ok;
+        }
+      });
+    }
+    let area;
+    if (q.write) {
+      area = el('textarea', box, 'en');
+      const count = el('p', box, '', `عدد الكلمات: 0 / ${q.write}`);
+      area.oninput = () => {
+        const n = area.value.split(/\s+/).filter(Boolean).length;
+        count.textContent = `عدد الكلمات: ${n} / ${q.write} ${n >= q.write ? '✅' : ''}`;
+      };
+    }
+    if (q.model) reveals.push(() => {
+      if (area) {
+        area.disabled = true;
+        const n = area.value.split(/\s+/).filter(Boolean).length;
+        el('div', box, 'fb', n >= q.write ? '✅ عدد الكلمات كافٍ. قارن إجابتك بالنموذج، والدرجة يضعها المعلم.' : `⚠️ كتبت ${n} كلمة والمطلوب ${q.write}. قارن إجابتك بالنموذج.`);
+      }
+      el('div', box, 'text en', '💡 Model answer:\n' + q.model);
+    });
+  });
+
+  const result = el('div', page, 'result');
+  result.setAttribute('role', 'status');
+  const submit = el('button', page, 'go', 'Submit – تسليم الاختبار');
+  let warned = false;
+  submit.onclick = () => {
+    const missing = checks.filter(c => !c.answered()).length;
+    if (missing && !warned) {
+      warned = true;
+      result.textContent = `⚠️ بقي ${missing} من الأسئلة دون إجابة. اضغط Submit مرة أخرى للتسليم.`;
+      return;
+    }
+    submit.hidden = true;
+    const got = checks.map(c => c.mark()).filter(Boolean).length;
+    reveals.forEach(f => f());
+    if (checks.length) {
+      const pct = Math.round(got / checks.length * 100);
+      result.textContent = `درجتك: ${got} / ${checks.length} (${pct}%)\n${estimate(pct)}`;
+      results[pi] = [got, checks.length];
+      total();
+    } else result.textContent = 'تم التسليم. راجع الإجابة النموذجية مع معلمك.';
+    el('button', page, '', '🔄 إعادة الاختبار').onclick = () => {
+      delete results[pi];
+      total();
+      build(p, pi, page);
+    };
+  };
 }
 
 PARTS.forEach((p, pi) => {
@@ -92,56 +206,5 @@ PARTS.forEach((p, pi) => {
     [...nav.children].forEach(b => b.classList.toggle('on', b === tab));
     speechSynthesis.cancel();
   };
-  el('h2', page, '', p.h);
-  if (p.audio) for (let t = 1; t <= 4; t++)
-    qrBlock(page, `Kfs1_t${t}_audio${p.audio}`, `🔊 الصوت الأصلي لاختبار ${t} (مع أسئلة الكتاب)`);
-  if (p.video) qrBlock(page, 'Kfs1_speaking_video1', '🎬 فيديو المحادثة');
-  if (p.text) el('div', page, 'text en', p.text);
-  if (p.say) speak(page, p.say);
-
-  p.items.forEach((q, qi) => {
-    const id = `${pi}-${qi}`;
-    const box = el('div', page);
-    if (q.text) el('div', box, q.model && !q.write ? 'text' : 'text en', q.text).dir = 'auto';
-    if (q.say) speak(box, q.say);
-    if (q.mcq) {
-      total++;
-      const [question, options, answer] = q.mcq;
-      el('p', box, 'en', question);
-      const list = el('div', box, 'opts en' + (p.audio === 1 ? ' pics' : ''));
-      options.forEach((o, i) => {
-        const b = el('button', list, '', o);
-        b.onclick = () => {
-          [...list.children].forEach(x => x.classList.remove('ok', 'no'));
-          b.classList.add(i === answer ? 'ok' : 'no');
-          if (i === answer) score(id);
-        };
-      });
-    }
-    if (q.gap) {
-      total++;
-      const [sentence, answer] = q.gap;
-      const line = el('p', box, 'en');
-      const [before, after] = sentence.split('___');
-      line.append(before);
-      const input = el('input', line);
-      input.size = 8; input.setAttribute('aria-label', 'answer');
-      line.append(after, ' ');
-      el('button', line, '', '✔').onclick = () => {
-        const ok = answer.split('|').includes(input.value.trim().toLowerCase());
-        input.className = ok ? 'ok' : 'no';
-        if (ok) score(id);
-      };
-    }
-    if (q.write) {
-      const area = el('textarea', box, 'en');
-      const count = el('p', box, '', `عدد الكلمات: 0 / ${q.write}`);
-      area.oninput = () => {
-        const n = area.value.split(/\s+/).filter(Boolean).length;
-        count.textContent = `عدد الكلمات: ${n} / ${q.write} ${n >= q.write ? '✅' : ''}`;
-      };
-    }
-    if (q.model) model(box, q.model);
-  });
+  build(p, pi, page);
 });
-score();
