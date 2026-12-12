@@ -37,8 +37,8 @@ const PARTS = [
   {mcq:['Omar',['salad','juice','sandwiches'],0]},
   {mcq:['Huda',['salad','juice','sandwiches'],1]}]},
  {t:'🗣️ محادثة', h:'Speaking: الجزءان 1 و 2', c:'#7b3fa0', video:1, items:[
-  {text:'Part 1 – أجب بجملة كاملة:\nWhat’s your name? How old are you?\nWhere do you live?\nWhat do you like doing at the weekend?', model:'My name is Sara and I’m twelve. I live in a small flat with my family. At the weekend, I like drawing because it is relaxing.'},
-  {text:'Part 2 – ناقش مع زميلك: أي هواية تفضل ولماذا؟\n🎨 ⚽ 🎸 📚 🍳', model:'I think playing football is fun because you can play with friends. What about you? Do you like it?'}]}
+  {write:15, text:'Part 1 – أجب بجملة كاملة:\nWhat’s your name? How old are you?\nWhere do you live?\nWhat do you like doing at the weekend?', model:'My name is Sara and I’m twelve. I live in a small flat with my family. At the weekend, I like drawing because it is relaxing.'},
+  {write:15, text:'Part 2 – ناقش مع زميلك: أي هواية تفضل ولماذا؟\n🎨 ⚽ 🎸 📚 🍳', model:'I think playing football is fun because you can play with friends. What about you? Do you like it?'}]}
 ];
 
 const app = document.getElementById('app'), nav = document.getElementById('nav');
