@@ -43,7 +43,7 @@ const PARTS = [
 
 const app = document.getElementById('app'), nav = document.getElementById('nav');
 const results = {};
-const gradedCount = PARTS.filter(p => p.items.some(q => q.mcq || q.gap)).length + 20;
+const gradedCount = PARTS.filter(p => p.items.some(q => q.mcq || q.gap)).length + 25;
 
 function el(tag, parent, cls, text) {
   const e = document.createElement(tag);
@@ -54,9 +54,11 @@ function el(tag, parent, cls, text) {
 }
 function say(text) {
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-GB'; u.rate = 0.85;
-  speechSynthesis.speak(u);
+  text.match(/[^.?!]+[.?!]*/g).forEach(s => {
+    const u = new SpeechSynthesisUtterance(s);
+    u.lang = 'en-GB'; u.rate = 0.85;
+    speechSynthesis.speak(u);
+  });
 }
 function speak(box, text) {
   el('button', box, 'go', '▶️ استمع').onclick = () => say(text);
@@ -217,7 +219,7 @@ function build(p, pi, page) {
     reveals.forEach(f => f());
     if (checks.length) {
       const pct = Math.round(got / checks.length * 100);
-      result.textContent = `درجتك: ${got} / ${checks.length} (${pct}%)${p.row ? '' : '\n' + estimate(pct)}`;
+      result.textContent = `درجتك: ${got} / ${checks.length} (${pct}%)${p.row || p.noScale ? '' : '\n' + estimate(pct)}`;
       results[pi] = [got, checks.length];
       total();
     } else result.textContent = 'تم التسليم. راجع الإجابة النموذجية مع معلمك.';
@@ -284,3 +286,49 @@ KEYS.forEach((key, t) => {
     build(part, `t${t}-${a}`, card);
   });
 });
+
+// Full original listening test (25 questions)
+const Q = (say, question, options, answer) => ({ say, mcq: [question, options, answer] });
+const M = (question, options, answer) => ({ mcq: [question, options, answer] });
+const G = (label, answer) => ({ gap: [label, answer] });
+const HOBBY = ['A cooking', 'B swimming', 'C painting', 'D chess', 'E dancing', 'F cycling', 'G photography', 'H guitar'];
+const FULL = [
+  { h: 'Part 1: استمع واختر الصورة (1–5)', row: false, audio: 1, items: [
+    Q('What time does the match start, Dad? I thought it was at three, but it is at four o’clock now.', '1. What time does the match start?', ['🕑 2:00', '🕒 3:00', '🕓 4:00'], 2),
+    Q('Did you buy the red bag? No, they only had it in small. I got the blue one.', '2. Which bag did the girl buy?', ['🔴 red', '🔵 blue', '🟢 green'], 1),
+    Q('What is the weather like there? It was windy yesterday, but today it is snowing.', '3. What is the weather like today?', ['❄️', '💨', '☀️'], 0),
+    Q('Shall I bring plates to the picnic? We have plenty, thanks. But we need some cups.', '4. What must the boy bring?', ['🍽️', '🥤', '🥄'], 1),
+    Q('Where are my glasses? Are they on the desk? No. Oh, here they are, on the chair.', '5. Where are the glasses?', ['desk', 'bed', 'chair'], 2)] },
+  { h: 'Part 2: استمع وأكمل الملاحظات (6–10)', say: 'Hello everyone. Our school trip this year is to the Science Centre. We will go on Monday. The bus leaves at eight o’clock. The ticket costs five pounds. Please bring your lunch. Your guide will be Mrs Green. That is G, R, double E, N.', items: [
+    G('6. Trip to the ___ Centre', 'science'), G('7. Day: ___', 'monday'), G('8. Ticket price: £___', '5|five'), G('9. Bring your ___', 'lunch'), G('10. Guide: Mrs ___', 'green')] },
+  { h: 'Part 3: محادثة (11–15)', say: 'Hi Nadia, how was your weekend? Great, Tom. I visited my cousin. Did you go by train? No, the train was too expensive, so I took the bus. What did you do there? We wanted to go to the beach, but it rained, so we made a cake. What kind? Lemon. My cousin likes chocolate, but we did not have any. Did you watch a film? Yes, a funny one about a dog. When did you get home? On Sunday evening.', items: [
+    M('11. Who did Nadia visit?', ['her aunt', 'her cousin', 'her friend'], 1),
+    M('12. How did she travel?', ['by bus', 'by train', 'by car'], 0),
+    M('13. What did they do?', ['went to the beach', 'went shopping', 'made a cake'], 2),
+    M('14. The cake was', ['chocolate', 'lemon', 'orange'], 1),
+    M('15. Nadia got home on', ['Friday night', 'Saturday morning', 'Sunday evening'], 2)] },
+  { h: 'Part 4: محادثات قصيرة (16–20)', items: [
+    Q('I liked the zoo. The lions were asleep, but the monkeys were so funny!', '16. What did the boy enjoy most?', ['the lions', 'the monkeys', 'the birds'], 1),
+    Q('Why were you late? I got up early and the bus was on time, but I left my homework at home and went back.', '17. Why was the girl late?', ['She went back home', 'She got up late', 'The bus was late'], 0),
+    Q('Is your new school good? The building is old and the lessons are long, but the teachers are really kind.', '18. What does the boy like?', ['the building', 'the lessons', 'the teachers'], 2),
+    Q('Let’s go to the park. It is too hot. How about the library? It is cool there. OK.', '19. Where will they go?', ['the park', 'the library', 'the pool'], 1),
+    Q('I wanted to phone you, but my battery was empty, so I sent an email from my mum’s computer.', '20. How did the girl contact her friend?', ['by email', 'by phone', 'by letter'], 0)] },
+  { h: 'Part 5: ما هواية كل طالب؟ (21–25)', say: 'What hobbies do your friends have, Sara? Well, Ali goes to the pool every day because he loves the water. And Mona? She takes pictures of birds with her new camera. What about Yusuf? He made a lovely dinner for us last week. He is always in the kitchen. Does Huda still dance? No, now she is learning the guitar. And Omar? He rides his bike to the hills every Friday.', items:
+    [['Ali', 1], ['Mona', 6], ['Yusuf', 0], ['Huda', 7], ['Omar', 5]].map(([name, a], i) => M(`${21 + i}. ${name}`, HOBBY, a)) }
+];
+{
+  const tab = el('button', nav, '', '🎧 استماع كامل 25 سؤالًا');
+  const page = el('section', app, '');
+  page.hidden = true;
+  tab.onclick = () => {
+    [...app.children].forEach(s => s.hidden = s !== page);
+    [...nav.children].forEach(b => b.classList.toggle('on', b === tab));
+    speechSynthesis.cancel();
+  };
+  nav.prepend(tab);
+  FULL.forEach((part, i) => {
+    const card = el('div', page, 'card');
+    card.style.setProperty('--c', '#2e8b57');
+    build({ ...part, noScale: true }, `full-${i}`, card);
+  });
+}
