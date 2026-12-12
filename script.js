@@ -52,13 +52,39 @@ function el(tag, parent, cls, text) {
   parent.appendChild(e);
   return e;
 }
+function warn(message) {
+  let w = document.getElementById('audio-warning');
+  if (!w) {
+    w = el('div', document.body, '');
+    w.id = 'audio-warning';
+    w.setAttribute('role', 'alert');
+    w.style.cssText = 'position:fixed;bottom:12px;left:12px;right:12px;z-index:9;background:#fff3cd;color:#333;border:2px solid #b58900;border-radius:12px;padding:12px;font-weight:700';
+  }
+  w.textContent = message;
+  w.hidden = false;
+  w.onclick = () => w.hidden = true;
+}
+window.speechSynthesis?.getVoices(); // ask the browser to load its voices early
 function say(text) {
-  speechSynthesis.cancel();
-  text.match(/[^.?!]+[.?!]*/g).forEach(s => {
-    const u = new SpeechSynthesisUtterance(s);
-    u.lang = 'en-GB'; u.rate = 0.85;
-    speechSynthesis.speak(u);
-  });
+  const synth = window.speechSynthesis;
+  const help = '🔇 الصوت لا يعمل في هذا المتصفح. افتح الصفحة في Microsoft Edge أو Google Chrome وتأكد من رفع صوت الجهاز. (اضغط لإغلاق الرسالة)';
+  if (!synth) return warn(help);
+  synth.cancel();
+  setTimeout(() => {
+    const voices = synth.getVoices();
+    const voice = voices.find(v => v.lang === 'en-GB') || voices.find(v => v.lang.startsWith('en'));
+    if (voices.length && !voice) return warn('🔇 لا يوجد صوت إنجليزي على هذا الجهاز. أضف اللغة الإنجليزية من إعدادات الكلام، أو استخدم Microsoft Edge. (اضغط لإغلاق الرسالة)');
+    let started = false;
+    text.match(/[^.?!]+[.?!]*/g).forEach(s => {
+      const u = new SpeechSynthesisUtterance(s);
+      u.lang = 'en-GB'; u.rate = 0.85;
+      if (voice) u.voice = voice;
+      u.onstart = () => started = true;
+      synth.speak(u);
+    });
+    synth.resume();
+    setTimeout(() => { if (!started) warn(help); }, 4000);
+  }, 150);
 }
 function speak(box, text) {
   el('button', box, 'go', '▶️ استمع').onclick = () => say(text);
@@ -240,7 +266,7 @@ PARTS.forEach((p, pi) => {
   tab.onclick = () => {
     [...app.children].forEach(s => s.hidden = s !== page);
     [...nav.children].forEach(b => b.classList.toggle('on', b === tab));
-    speechSynthesis.cancel();
+    window.speechSynthesis?.cancel();
   };
   build(p, pi, page);
 });
@@ -267,7 +293,7 @@ KEYS.forEach((key, t) => {
   tab.onclick = () => {
     [...app.children].forEach(s => s.hidden = s !== page);
     [...nav.children].forEach(b => b.classList.toggle('on', b === tab));
-    speechSynthesis.cancel();
+    window.speechSynthesis?.cancel();
   };
   key.forEach((answers, a) => {
     const first = a * 5 + 1;
@@ -323,7 +349,7 @@ const FULL = [
   tab.onclick = () => {
     [...app.children].forEach(s => s.hidden = s !== page);
     [...nav.children].forEach(b => b.classList.toggle('on', b === tab));
-    speechSynthesis.cancel();
+    window.speechSynthesis?.cancel();
   };
   nav.prepend(tab);
   FULL.forEach((part, i) => {
