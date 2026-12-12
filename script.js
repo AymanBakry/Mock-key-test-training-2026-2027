@@ -43,7 +43,7 @@ const PARTS = [
 
 const app = document.getElementById('app'), nav = document.getElementById('nav');
 const results = {};
-const gradedCount = PARTS.filter(p => p.items.some(q => q.mcq || q.gap)).length;
+const gradedCount = PARTS.filter(p => p.items.some(q => q.mcq || q.gap)).length + 20;
 
 function el(tag, parent, cls, text) {
   const e = document.createElement(tag);
@@ -90,8 +90,7 @@ function total() {
 function build(p, pi, page) {
   page.textContent = '';
   el('h2', page, '', p.h);
-  if (p.audio) for (let t = 1; t <= 4; t++)
-    qrBlock(page, `Kfs1_t${t}_audio${p.audio}`, `🔊 الصوت الأصلي لاختبار ${t} (مع أسئلة الكتاب)`);
+  if (p.qr) qrBlock(page, p.qr, '🔊 افتح الصوت، ثم ارجع إلى هذه الصفحة وأجب وأنت تستمع');
   if (p.video) qrBlock(page, 'Kfs1_speaking_video1', '🎬 فيديو المحادثة');
   if (p.text) el('div', page, 'text en', p.text);
   if (p.say) speak(page, p.say);
@@ -107,7 +106,7 @@ function build(p, pi, page) {
     if (q.mcq) {
       const [question, options, answer] = q.mcq;
       el('p', box, 'en', question);
-      const list = el('div', box, 'opts en' + (p.audio === 1 ? ' pics' : ''));
+      const list = el('div', box, 'opts en' + (p.audio === 1 || p.row ? ' pics' : ''));
       let chosen = -1;
       const buttons = options.map((o, i) => {
         const b = el('button', list, '', o);
@@ -183,7 +182,7 @@ function build(p, pi, page) {
     reveals.forEach(f => f());
     if (checks.length) {
       const pct = Math.round(got / checks.length * 100);
-      result.textContent = `درجتك: ${got} / ${checks.length} (${pct}%)\n${estimate(pct)}`;
+      result.textContent = `درجتك: ${got} / ${checks.length} (${pct}%)${p.row ? '' : '\n' + estimate(pct)}`;
       results[pi] = [got, checks.length];
       total();
     } else result.textContent = 'تم التسليم. راجع الإجابة النموذجية مع معلمك.';
@@ -207,4 +206,38 @@ PARTS.forEach((p, pi) => {
     speechSynthesis.cancel();
   };
   build(p, pi, page);
+});
+
+// Official listening tests: answer sheets only. Students read the questions in their book.
+// Order per test: Part 1, Part 2 (typed), Part 3, Part 4, Part 5
+const KEYS = [
+  ['CCCAC', ['25 june|25th june|june 25|june 25th', 'play|plays', 'band', 't-shirt|tshirt|t shirt', '238'], 'ABBAC', 'CBCBB', 'FCHEG'],
+  ['BBCAC', ['bees', '67', 'nature', '275', 'drawing'], 'BBCBA', 'BAAAB', 'FGCDA'],
+  ['AABAC', ['history', '5|five', 'cup', 'hartley', '6.10|6:10|ten past six'], 'CAABB', 'CABCA', 'FCHGE'],
+  ['CBBAA', ['stafford', 'bikes', 'book', 'cloud|clouds|cloudy', '07763214|0776 3214'], 'BCABC', 'CCACB', 'HEAFD']
+];
+KEYS.forEach((key, t) => {
+  const tab = el('button', nav, '', `🎧 اختبار الكتاب ${t + 1}`);
+  const page = el('section', app, '');
+  page.hidden = true;
+  tab.onclick = () => {
+    [...app.children].forEach(s => s.hidden = s !== page);
+    [...nav.children].forEach(b => b.classList.toggle('on', b === tab));
+    speechSynthesis.cancel();
+  };
+  key.forEach((answers, a) => {
+    const first = a * 5 + 1;
+    const letters = (a === 4 ? 'ABCDEFGH' : 'ABC').split('');
+    const part = {
+      h: `Test ${t + 1} – Listening Part ${a + 1} (الأسئلة ${first}–${first + 4} في الكتاب)`,
+      qr: `Kfs1_t${t + 1}_audio${a + 1}`,
+      row: true,
+      items: [...answers].map((ans, i) => a === 1
+        ? { gap: [`${first + i}. ___`, ans] }
+        : { mcq: [`Question ${first + i}`, letters, letters.indexOf(ans)] })
+    };
+    const card = el('div', page, 'card');
+    card.style.setProperty('--c', '#c2378f');
+    build(part, `t${t}-${a}`, card);
+  });
 });
