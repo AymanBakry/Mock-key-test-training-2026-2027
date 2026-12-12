@@ -87,10 +87,45 @@ function total() {
     ? `⭐ المجموع: ${got} / ${max} — الاختبارات المسلّمة: ${all.length} / ${gradedCount}` : '';
 }
 
+// The student picks their own copy of the book. It is read on the device and never uploaded.
+let book = null;
+function bookViewer(box, pages) {
+  const wrap = el('div', box, 'book');
+  const label = el('label', wrap, '', '📄 لإظهار نص السؤال اختر ملف الكتاب (PDF) من جهازك: ');
+  const file = el('input', label);
+  file.type = 'file'; file.accept = 'application/pdf';
+  const show = el('button', wrap, 'go', 'اعرض الأسئلة');
+  const view = el('div', wrap);
+  const render = async () => {
+    view.textContent = 'جارٍ التحميل…';
+    try {
+      const pdf = await book;
+      view.textContent = '';
+      for (const n of pages) {
+        const pg = await pdf.getPage(n);
+        const viewport = pg.getViewport({ scale: 2 });
+        const canvas = el('canvas', view);
+        canvas.width = viewport.width; canvas.height = viewport.height;
+        await pg.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      }
+    } catch (e) {
+      view.textContent = 'تعذر فتح الملف. تأكد من اختيار ملف الكتاب وأن الإنترنت متصل.';
+    }
+  };
+  file.onchange = () => {
+    if (!file.files[0]) return;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    book = file.files[0].arrayBuffer().then(data => pdfjsLib.getDocument({ data, isEvalSupported: false }).promise);
+    render();
+  };
+  show.onclick = () => book ? render() : file.click();
+}
+
 function build(p, pi, page) {
   page.textContent = '';
   el('h2', page, '', p.h);
   if (p.qr) qrBlock(page, p.qr, '🔊 افتح الصوت، ثم ارجع إلى هذه الصفحة وأجب وأنت تستمع');
+  if (p.pages) bookViewer(page, p.pages);
   if (p.video) qrBlock(page, 'Kfs1_speaking_video1', '🎬 فيديو المحادثة');
   if (p.text) el('div', page, 'text en', p.text);
   if (p.say) speak(page, p.say);
@@ -216,6 +251,13 @@ const KEYS = [
   ['AABAC', ['history', '5|five', 'cup', 'hartley', '6.10|6:10|ten past six'], 'CAABB', 'CABCA', 'FCHGE'],
   ['CBBAA', ['stafford', 'bikes', 'book', 'cloud|clouds|cloudy', '07763214|0776 3214'], 'BCABC', 'CCACB', 'HEAFD']
 ];
+// PDF page numbers of each listening part in the book
+const PAGES = [
+  [[18, 19], [20], [21], [22], [23]],
+  [[34, 35], [36], [37], [38], [39]],
+  [[50, 51], [52], [53], [54], [55]],
+  [[66, 67], [68], [69], [70], [71]]
+];
 KEYS.forEach((key, t) => {
   const tab = el('button', nav, '', `🎧 اختبار الكتاب ${t + 1}`);
   const page = el('section', app, '');
@@ -232,6 +274,7 @@ KEYS.forEach((key, t) => {
       h: `Test ${t + 1} – Listening Part ${a + 1} (الأسئلة ${first}–${first + 4} في الكتاب)`,
       qr: `Kfs1_t${t + 1}_audio${a + 1}`,
       row: true,
+      pages: PAGES[t][a],
       items: [...answers].map((ans, i) => a === 1
         ? { gap: [`${first + i}. ___`, ans] }
         : { mcq: [`Question ${first + i}`, letters, letters.indexOf(ans)] })
